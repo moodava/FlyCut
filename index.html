@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FlyCut</title>
-<meta name="claude:search" content="A phone-app prototype for FlyCut, where people post their haircuts with what they paid, rate them and save the barbers behind them, in Miami and New York. Swipe through a feed of cuts, see price, neighborhood and how to book, browse a map and barber pages, and hand off to the barber's booking app. A bold plum and peach editorial poster look, installable as a home-screen web app.">
+<meta name="claude:search" content="A phone-app prototype for FlyCut, where people post their haircuts with what they paid, rate them and save the barbers behind them, in Miami and New York. Swipe through a feed of cuts, see price, neighborhood and how to book, browse a map and barber pages, and hand off to the barber's booking app, or ask for a house call. A bold plum and peach editorial poster look, installable as a home-screen web app.">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#7F427C">
@@ -894,7 +894,10 @@ html.purple .bsum{background:#FBF1E4}
 .savebtn.on{color:var(--gold-ink)}
 .paidin{max-width:140px}.paidin span{font-size:20px}
 /* Four Discover actions: Save and Barber lead */
-html:is(.purple,.bold) .actions{gap:22px}
+html:is(.purple,.bold) .actions{gap:16px}
+.act.back{width:42px!important;height:42px!important;align-self:center;background:none!important;box-shadow:inset 0 0 0 1.5px var(--m2,rgb(0 0 0/.2));color:var(--ink,currentColor)}
+.act:disabled{opacity:.35}
+#s-discover .actions{gap:14px}
 html.purple .act.bar{background:#2A2222;color:#F3E2CF}
 html.bold .act.bar{background:#1c1512;color:#f7efe2}
 .act.bar{background:var(--iv);color:var(--bg)}
@@ -959,6 +962,7 @@ html.purple .splash .logo{--cut:#7F427C!important}
           </div>
           <div class="deck" id="deck"></div>
           <div class="actions">
+            <button class="act back" id="backBtn" type="button" aria-label="Back to the last cut" data-l="Back"></button>
             <button class="act" id="passBtn" type="button" aria-label="Next cut" data-l="Skip"></button>
             <button class="act sm" id="rateBtn" type="button" aria-label="Rate this cut" data-l="Rate"></button>
             <button class="act save" id="saveBtn" type="button" aria-label="Save this barber" data-l="Save"></button>
@@ -1109,10 +1113,11 @@ CITIES.forEach((c, ci) => {
       price: claimed ? 30 + Math.floor(r() * 6) * 5 : null, bio: claimed ? BIOS[(i + ci * 2) % BIOS.length] : '',
       walkins: claimed && i % 2 === 0, mins: claimed ? DUR[style] : null });  // listed by the barber when they claimed the page
     const b = BARBERS[BARBERS.length - 1]; b.est = b.price || 30 + (b.seed % 5) * 5;  // sample data only: where prices start at this shop
+    b.house = claimed && (i + ci) % 3 === 1; b.housePrice = b.house ? b.price + 50 : null;  // house calls, listed by the barber
   });
 });
 /* The sample barber named in the brief: books on Booksy, haircuts from $40 */
-Object.assign(BARBERS.find(b => b.name === 'Paolo Reyes'), { book: 'booksy', price: 40, est: 40, walkins: false });
+Object.assign(BARBERS.find(b => b.name === 'Paolo Reyes'), { book: 'booksy', price: 40, est: 40, walkins: false, house: true, housePrice: 90 });
 const barber = id => BARBERS.find(b => b.id === id);
 /* Spots people add wait for the FlyCut team. Until approved, only the person who added it sees it */
 const live = b => !b.status || b.status === 'approved';
@@ -1124,7 +1129,7 @@ function addB(a) {
   if (barber(a.id)) return barber(a.id);
   const c = city(a.city), r = rng(hashStr(a.id));
   const b = { id: a.id, city: a.city, name: a.name, first: a.name.split(' ')[0], shop: a.shop, hood: '', street: a.street, style: 0, photo: '', seed: hashStr(a.id) % 997,
-    x: 40 + r() * (c.east ? 220 : 310), y: 110 + r() * 470, dist: 0, phone: a.phone || '', claimed: false, book: null, price: null, walkins: false, mins: null, bio: '', added: true, status: a.status || 'pending' };
+    x: 40 + r() * (c.east ? 220 : 310), y: 110 + r() * 470, dist: 0, phone: a.phone || '', claimed: false, book: null, price: null, house: false, housePrice: null, walkins: false, mins: null, bio: '', added: true, status: a.status || 'pending' };
   BARBERS.push(b); return b;
 }
 /* Spread pins so none overlap, then measure each barber's distance from the middle of town */
@@ -1255,6 +1260,7 @@ function factsHTML(b, st, p) {
   return `<div class="facts">
     <div class="frow">${ic('tag', 20)}<div><b><span class="fprice">${price || 'Ask the shop'}</span> ${STYLES[st]}${d ? ` · about ${d} min` : ''}</b><span class="sub">${said ? said.charAt(0).toUpperCase() + said.slice(1) : 'No price shared yet'}</span></div></div>
     <div class="frow">${ic('pin', 20)}<div><b>${esc(hoodOf(b))} · ${b.dist} mi</b><span class="sub">${esc(b.shop)}</span></div></div>
+    ${b.house ? `<div class="frow">${ic('home', 20)}<div><b>Does house calls${b.housePrice ? ` · from $${b.housePrice}` : ''}</b><span class="sub">${esc(b.first)} comes to your home or hotel. Ask for one when you book</span></div></div>` : ''}
     <div class="frow">${ic('cal', 20)}<div><b>${how.line}</b><span class="sub">${link ? `Open times are on ${appName(b)}. FlyCut doesn’t see ${esc(b.first)}’s calendar` : b.phone ? `<a class="gold" href="${tel(b)}" style="text-decoration:none">${b.phone}</a>` : 'No phone listed yet'}</span></div></div>
   </div>`;
 }
@@ -1271,8 +1277,8 @@ const barberMode = () => S.mode === 'barber' && !!(S.claim && S.claim.done && ba
 function applyClaim() {
   BARBERS.forEach(b => { if (b.orig) { Object.assign(b, b.orig); delete b.orig; } });
   const k = S.claim, b = k && k.done && barber(k.id); if (!b) return;
-  b.orig = { claimed: b.claimed, book: b.book, url: b.url, phone: b.phone, bio: b.bio, photo: b.photo, price: b.price, mins: b.mins, walkins: b.walkins, mine: false };
-  Object.assign(b, { claimed: true, mine: true, book: k.app, url: k.url, phone: k.phone || b.phone, bio: k.bio, photo: k.photo || b.photo, price: +k.price || null, mins: +k.mins || null, walkins: !!k.walkins });
+  b.orig = { claimed: b.claimed, book: b.book, url: b.url, phone: b.phone, bio: b.bio, photo: b.photo, price: b.price, mins: b.mins, walkins: b.walkins, house: b.house, housePrice: b.housePrice, mine: false };
+  Object.assign(b, { claimed: true, mine: true, book: k.app, url: k.url, phone: k.phone || b.phone, bio: k.bio, photo: k.photo || b.photo, price: +k.price || null, mins: +k.mins || null, walkins: !!k.walkins, house: !!k.house, housePrice: k.house ? +k.housePrice || null : null });
 }
 applyClaim();
 
@@ -1300,7 +1306,15 @@ $('#tabs').addEventListener('click', e => { const t = e.target.closest('[data-ta
 /* ---------- Discover: a deck of cuts people posted ---------- */
 function tripBtn() { const c = city(S.city), n = allPosts().filter(p => barber(p.barber).city === c.id).length; return `${ic('pin', 20)}<span><b>${c.name}, ${c.st}</b><br>${S.where === 'local' ? 'Living here' : 'Visiting'} · ${plural(n, 'cut')}</span>`; }
 const rankP = p => { const s = score(p); return (s.n ? s.avg * Math.log(s.n + 2) : 4) + (Date.now() - p.at < 7 * 86400000 ? .6 : 0); };
-const deckPosts = () => allPosts().filter(p => p.user !== 'me' && live(barber(p.barber)) && barber(p.barber).city === S.city && !S.seen[p.id]).sort((a, z) => rankP(z) - rankP(a));
+const deckPosts = () => allPosts().filter(p => p.user !== 'me' && live(barber(p.barber)) && barber(p.barber).city === S.city && !S.seen[p.id]).sort((a, z) => (z.id === pinTop) - (a.id === pinTop) || rankP(z) - rankP(a));
+/* Back: the cuts swiped away this visit, newest last. Going back puts that cut on top again; a barber it saved stays saved */
+const BACK = []; let pinTop = null, backIn = 0;
+const backList = () => BACK.filter(x => post(x.id) && barber(post(x.id).barber).city === S.city);
+function goBack() {
+  const list = backList(); if (!list.length) return; const x = list[list.length - 1]; BACK.splice(BACK.lastIndexOf(x), 1);
+  delete S.seen[x.id]; pinTop = x.id; backIn = x.dir; save(); renderDiscover();
+  const p = post(x.id); toast(`Back to ${firstName(user(p.user))}’s ${STYLES[p.style].toLowerCase()}`);
+}
 function cardHTML(p, top) {
   const b = barber(p.barber), u = user(p.user), s = score(p), bs = bScore(b);
   return `<article class="card${top ? ' top' : ''} photo" data-id="${p.id}" aria-label="${STYLES[p.style]} by ${esc(b.name)}, posted by ${esc(u.name)}">
@@ -1313,7 +1327,7 @@ function cardHTML(p, top) {
       <div class="meta cmeta"><b><span class="gold">★</span> ${bRate(b)}</b><span class="n">&nbsp;· ${plural(bs.cuts, 'cut')}</span><span class="sep">·</span><span class="shop">${esc(b.shop)}</span></div>
       ${p.note ? `<p class="cquote"><span class="gold" aria-label="${esc(u.name)} gave it ${p.own} stars">${'★'.repeat(p.own)}</span>“${esc(p.note)}”</p>` : ''}
       <div class="cfacts">${(() => { const how = howBook(b); return `<div class="cprice"><b>$${p.paid}</b><span>${esc(firstName(u))} paid</span></div>
-        <div><b>${esc(hoodOf(b))}</b><span>${b.dist} mi away</span></div><div><b>${how.top}</b><span>${how.bot}</span></div>`; })()}</div>
+        <div><b>${esc(hoodOf(b))}</b><span>${b.dist} mi away</span></div><div><b>${how.top}</b><span>${b.house ? '+ house calls' : how.bot}</span></div>`; })()}</div>
     </div></article>`;
 }
 let deckList = [];
@@ -1333,6 +1347,10 @@ function renderDiscover() {
     bindDrag(deck.querySelector('.card.top'));
   }
   ['passBtn','rateBtn','saveBtn','barBtn'].forEach(id => $('#' + id).disabled = !deckList.length);
+  $('#backBtn').disabled = !backList().length;
+  const top = deck.querySelector('.card.top');  // a cut brought back slides in from the side it left
+  if (backIn && top && !reduce) { const d = backIn; backIn = 0; top.animate([{ transform: `translate(${d * 480}px, 40px) rotate(${d * 24}deg)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+  backIn = 0;
 }
 /* Swipe hints: a short demo motion so people know they can swipe. Plays at most 3 times,
    and never again once they've swiped there themselves. */
@@ -1370,7 +1388,7 @@ function velocity() { let pts = [];
     get() { if (pts.length < 2) return 0; const [a, b] = [pts[0], pts[pts.length - 1]]; return (b[0] - a[0]) / Math.max(1, b[1] - a[1]); } }; }
 function swipe(dir, v = 0) {
   const el = $('#deck .card.top'); if (!el) return;
-  const p = post(el.dataset.id), b = barber(p.barber); S.seen[p.id] = 1;
+  const p = post(el.dataset.id), b = barber(p.barber); S.seen[p.id] = 1; BACK.push({ id: p.id, dir }); if (pinTop === p.id) pinTop = null;
   if (dir > 0 && !S.rolo[b.id]) { S.rolo[b.id] = 1; toast(`${b.first} saved`); }
   save();
   const dur = Math.abs(v) > .5 ? clamp(.42 / Math.abs(v), .16, .35) : .35;  // a faster flick leaves faster
@@ -1406,6 +1424,7 @@ function bindDrag(el) {
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   el.addEventListener('dragstart', e => e.preventDefault());
 }
+$('#backBtn').innerHTML = ic('back', 22); $('#backBtn').onclick = goBack;
 $('#passBtn').innerHTML = ic('x', 26); $('#rateBtn').innerHTML = ic('star', 24); $('#saveBtn').innerHTML = ic('save', 28); $('#barBtn').innerHTML = ic('shop', 28);
 $('#barBtn').onclick = () => { const t = $('#deck .card.top'), p = t && post(t.dataset.id); if (p) openBarber(p.barber, p.style); };
 $('#passBtn').onclick = () => swipe(-1); $('#saveBtn').onclick = () => swipe(1);
@@ -1509,15 +1528,15 @@ $('#mapCards').addEventListener('scroll', () => { clearTimeout(cardT); cardT = s
 
 /* ---------- Barbers: ranked by the cuts people posted ---------- */
 function renderNear() {
-  const c = city(S.city), list = barbersIn(c.id);
+  const c = city(S.city), list = barbersIn(c.id).filter(b => S.sort !== 'house' || b.house);
   list.sort(S.sort === 'saved' ? (a, b) => rolos(b) - rolos(a) || rank(b) - rank(a) : S.sort === 'dist' ? (a, b) => a.dist - b.dist : (a, b) => rank(b) - rank(a));
   $('#nearH').textContent = `Barbers in ${c.name}`;
   $('#nearSub').textContent = `Ranked by the cuts people posted and rated. Never paid placement`;
-  $('#sorts').innerHTML = [['top','Top rated'],['saved','Most saved'],['dist','Closest']].map(([k, l]) => `<button class="sort" type="button" data-sort="${k}" aria-pressed="${S.sort === k}">${l}</button>`).join('');
+  $('#sorts').innerHTML = [['top','Top rated'],['saved','Most saved'],['dist','Closest'],['house','House calls']].map(([k, l]) => `<button class="sort" type="button" data-sort="${k}" aria-pressed="${S.sort === k}">${l}</button>`).join('');
   $('#list').innerHTML = list.map(b => { const s = bScore(b); return `<button class="row" type="button" data-id="${b.id}"><div class="in">
       <div class="thumb">${workThumb(b)}</div>
       <div class="grow"><b>${esc(b.name)}</b><div class="sub">${esc(b.shop)}</div>
-        <div class="meta"><b>★ ${bRate(b)}</b> · ${plural(s.cuts, 'cut')} · ${b.dist} mi</div><div class="sub">${priceShort(b) ? `<b class="gold">${priceShort(b)}</b> · ` : ''}${esc(hoodOf(b))} · ${howBook(b).line}</div><div class="sub">Saved by ${rolos(b)}</div></div></div></button>`; }).join('');
+        <div class="meta"><b>★ ${bRate(b)}</b> · ${plural(s.cuts, 'cut')} · ${b.dist} mi</div><div class="sub">${priceShort(b) ? `<b class="gold">${priceShort(b)}</b> · ` : ''}${esc(hoodOf(b))} · ${howBook(b).line}</div><div class="sub">Saved by ${rolos(b)}${b.house ? ` · <b>House calls</b>${b.housePrice ? ' from $' + b.housePrice : ''}` : ''}</div></div></div></button>`; }).join('');
   $('#list').scrollTop = 0; genie();
 }
 let gq = false;
@@ -1650,15 +1669,18 @@ function openBarber(id, st) {
   const pe = $('#pEdit'); if (pe) pe.onclick = () => openClaim();
 }
 /* Booking summary: what you're booking and where it goes, before handing off to the barber's booking app */
-function openBook(id, st) {
-  const b = barber(id); st = st == null || st === '' ? b.style : +st;
+function openBook(id, st, where) {
+  const b = barber(id); st = st == null || st === '' ? b.style : +st; const home = !!b.house && where === 'home';
   const link = bookLink(b), app = link ? appName(b) : '', how = howBook(b), d = durFor(b, st), r = paidRange(b, st) || paidRange(b);
-  const rows = [['Barber', esc(b.name)], ['Shop', esc(b.shop)], ['Neighborhood', `${esc(hoodOf(b))} · ${b.dist} mi`], ['Service', STYLES[st]],
+  const rows = [['Barber', esc(b.name)], ['Shop', esc(b.shop)], home ? ['Where', 'Your place: home or hotel'] : ['Neighborhood', `${esc(hoodOf(b))} · ${b.dist} mi`], ['Service', home ? `${STYLES[st]}, house call` : STYLES[st]],
+    ...(home ? [['Price', b.housePrice ? `From $${b.housePrice} <span class="sub">house call</span>` : 'Ask when you book']] : [
     ['Price', r ? `${r.txt} <span class="sub">paid by ${plural(r.n, 'client')}</span>` : b.claimed && b.price ? `From $${b.price}` : 'Ask the shop'],
-    ...(b.claimed && b.price ? [['Barber’s price', `From $${b.price}`]] : []),
+    ...(b.claimed && b.price ? [['Barber’s price', `From $${b.price}`]] : [])]),
     ['Duration', d ? `About ${d} min` : 'Ask the shop'], ['Next opening', how.when]];
   $('#book').innerHTML = `<div class="grab"></div><div class="shd"><h3>Book with ${esc(b.first)}</h3><button class="icbtn" type="button" id="bkClose" aria-label="Close">${ic('x', 20)}</button></div>
-  <div class="sb"><div class="bsum">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+  <div class="sb">${b.house ? `<div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 14px" role="group" aria-label="Where">
+      <button class="pill" type="button" data-where2="shop" aria-pressed="${!home}">At the shop</button><button class="pill" type="button" data-where2="home" aria-pressed="${home}">House call</button></div>` : ''}<div class="bsum">${rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+    ${home ? `<p class="sub" style="margin:0 0 12px"><b>Ask for a house call</b> when you book, and give ${esc(b.first)} your address there. Travel fees and timing are ${esc(b.first)}’s to set.</p>` : ''}
     ${link ? `<p class="sub" style="margin:0 0 16px">You’ll pick and confirm your appointment time on ${app}, and pay there. FlyCut doesn’t see ${esc(b.first)}’s calendar or take payments.</p>
     <a class="gold-btn" style="width:100%" href="${esc(link)}" target="_blank" rel="noopener" id="bkGo">Continue to ${app}</a>
     ${b.url ? '' : `<p class="note">Sample barber: this opens ${app}’s home page, not a real booking page.</p>`}`
@@ -1666,6 +1688,7 @@ function openBook(id, st) {
     <a class="gold-btn" style="width:100%" href="${tel(b)}" id="bkGo">Call ${esc(b.shop)}</a>`
     : `<p class="sub" style="margin:0 0 16px">No booking details yet. Visit the shop.</p><a class="gold-btn" style="width:100%" href="${mapsUrl(b)}" target="_blank" rel="noopener" id="bkGo">Directions</a>`}</div>`;
   show('#book');
+  $('#book').querySelectorAll('[data-where2]').forEach(x => { x.onclick = () => openBook(id, st, x.dataset.where2); });
   $('#bkClose').onclick = hide; $('#bkGo').onclick = () => { S.taps[id] = (S.taps[id] || 0) + 1; save(); setTimeout(hide, 300); };
 }
 
@@ -2004,7 +2027,7 @@ const MARKS = n => `<div class="bp-prog" aria-hidden="true">${[0, 1, 2].map(i =>
 function openClaim(id) {
   const k = S.claim && S.claim.done ? S.claim : null;
   K = { step: k ? 2 : id ? 1 : 0, id: k ? k.id : id || null, edit: !!k, q: '', creating: false, nb: { name: '', shop: '', street: '', city: S.city, phone: '' }, code: '',
-    app: k ? k.app : 'booksy', url: k ? k.url || '' : '', phone: k ? k.phone || '' : '', bio: k ? k.bio || '' : '', photo: k ? k.photo || '' : '', price: k ? k.price || '' : '', mins: k ? k.mins || '' : '', walkins: k ? !!k.walkins : false, err: '', shown: null };
+    app: k ? k.app : 'booksy', url: k ? k.url || '' : '', phone: k ? k.phone || '' : '', bio: k ? k.bio || '' : '', photo: k ? k.photo || '' : '', price: k ? k.price || '' : '', mins: k ? k.mins || '' : '', walkins: k ? !!k.walkins : false, house: k ? !!k.house : false, housePrice: k ? k.housePrice || '' : '', err: '', shown: null };
   if (!k && id) { const b = barber(id); K.phone = b.phone; K.mins = String(DUR[b.style]); }
   renderClaim(); $('#bp').classList.remove('off');
 }
@@ -2035,6 +2058,8 @@ function renderClaim() {
         <p class="note">Your lowest haircut price. Clients see it next to what people paid.</p></div>
       <div class="sec"><h4>About how long a cut takes</h4><div class="field"><input data-k="mins" value="${esc(K.mins)}" placeholder="45" inputmode="numeric" maxlength="3" aria-label="Minutes per cut" style="max-width:120px"><span>min</span></div>
         <label class="check" style="margin-top:12px"><input type="checkbox" id="kWalk" ${K.walkins ? 'checked' : ''}> I take walk-ins</label>
+        <label class="check" style="margin-top:8px"><input type="checkbox" id="kHouse" ${K.house ? 'checked' : ''}> I do house calls</label>
+        ${K.house ? `<div class="field" style="margin-top:8px"><span>House calls from $</span><input data-k="housePrice" value="${esc(K.housePrice)}" placeholder="90" inputmode="numeric" maxlength="3" aria-label="House calls from, in dollars" style="max-width:100px"></div>` : ''}
         <p class="note">Shown with every cut clients post of your work, so people know what to expect before they book.</p></div>
       <div class="sec"><h4>A line about you</h4><textarea data-k="bio" rows="3" maxlength="200" placeholder="Walk-ins? Kids? What you’re known for">${esc(K.bio)}</textarea></div>
       <div class="sec"><h4>Your photo</h4><button class="photo-pick" type="button" id="kPhoto"><span class="ph">${K.photo ? `<img src="${K.photo}" alt="">` : b && b.photo ? `<img src="${b.photo}" alt="">` : ic('camera', 30)}</span><span><b>${K.photo || (b && b.photo) ? 'Change photo' : 'Add a photo'}</b><span class="sub">Optional. People see your cuts first, ${esc(nm || 'your')} second.</span></span></button></div>`;
@@ -2055,7 +2080,7 @@ $('#bp').addEventListener('input', e => {
   if (t.id === 'kQ') { K.q = t.value; paintClaim(); } else if (t.id === 'kCode') K.code = t.value.replace(/\D/g, '');
   else if (t.dataset.kb) K.nb[t.dataset.kb] = t.value; else if (t.dataset.k) K[t.dataset.k] = t.value;
 });
-$('#bp').addEventListener('change', e => { if (K && e.target.id === 'kWalk') K.walkins = e.target.checked; });
+$('#bp').addEventListener('change', e => { if (!K) return; if (e.target.id === 'kWalk') K.walkins = e.target.checked; if (e.target.id === 'kHouse') { K.house = e.target.checked; renderClaim(); } });
 $('#bp').addEventListener('click', e => {
   if (!K) return; const t = e.target.closest('button'); if (!t) return; K.err = '';
   if (t.id === 'kBack') { if (K.step && !K.edit) { K.step--; return renderClaim(); } return closeClaim(); }
@@ -2075,7 +2100,7 @@ $('#bp').addEventListener('click', e => {
 function publishClaim() {
   if (K.app !== 'phone' && !K.url.trim()) { K.err = K.app === 'site' ? 'Add your booking page’s address.' : `Add your ${BOOKS[K.app][0]} link, or pick Phone only.`; renderClaim(); return toast(K.err); }
   if (K.creating && !K.id) { const a = { id: 'a' + Date.now().toString(36), name: K.nb.name.trim(), shop: K.nb.shop.trim(), street: K.nb.street.trim(), city: K.nb.city, phone: K.nb.phone.trim(), status: 'pending', by: 'claim', at: Date.now() }; S.added.push(a); addB(a); placeAll(); K.id = a.id; }
-  S.claim = { id: K.id, app: K.app, url: K.app === 'phone' ? '' : K.url.trim(), phone: K.phone.trim(), bio: K.bio.trim(), photo: K.photo, price: String(K.price).replace(/\D/g, ''), mins: String(K.mins).replace(/\D/g, ''), walkins: !!K.walkins, done: true };
+  S.claim = { id: K.id, app: K.app, url: K.app === 'phone' ? '' : K.url.trim(), phone: K.phone.trim(), bio: K.bio.trim(), photo: K.photo, price: String(K.price).replace(/\D/g, ''), mins: String(K.mins).replace(/\D/g, ''), walkins: !!K.walkins, house: !!K.house, housePrice: String(K.housePrice).replace(/\D/g, ''), done: true };
   const edit = K.edit; applyClaim(); save(); closeClaim(); $('#onb').classList.add('off');
   if (edit) { renderBHome(); if ($('#profile').classList.contains('on')) openBarber(S.claim.id); toast('Saved'); } else { setMode('barber'); toast('Your page is live'); }
 }
@@ -2121,7 +2146,7 @@ function renderBHome() {
       <div><b>${rolos(b)}</b><span>people saved you</span></div><div><b>${link ? taps : views}</b><span>${link ? 'Book taps this week' : 'page views this week'}</span></div></div>
     <div class="sec"><h4>Cuts your clients posted</h4>${ps.length ? tiles(ps) : '<p class="sub">When a client posts a cut and names you, it shows here and on your page.</p>'}
       <p class="note">Clients’ posts stay as they wrote them. If one isn’t your work, report it from the post.</p></div>
-    <div class="sec"><h4>Booking</h4><div class="price"><span>Book button</span><span>${b.book === 'phone' ? 'Calls the shop' : b.book === 'site' ? 'Your website' : BOOKS[b.book][0]}</span></div><div class="price"><span>Shop phone</span><span>${esc(b.phone || 'Not added')}</span></div>${b.price ? `<div class="price"><span>Starting price</span><span>$${b.price}</span></div>` : ''}<div class="price"><span>About how long</span><span>${b.mins ? b.mins + ' min' : 'Not added'}</span></div><div class="price"><span>Walk-ins</span><span>${b.walkins ? 'Yes' : 'No'}</span></div>${paidRange(b) ? `<div class="price"><span>What clients paid</span><span>${paidRange(b).txt}</span></div>` : ''}</div>
+    <div class="sec"><h4>Booking</h4><div class="price"><span>Book button</span><span>${b.book === 'phone' ? 'Calls the shop' : b.book === 'site' ? 'Your website' : BOOKS[b.book][0]}</span></div><div class="price"><span>Shop phone</span><span>${esc(b.phone || 'Not added')}</span></div>${b.price ? `<div class="price"><span>Starting price</span><span>$${b.price}</span></div>` : ''}<div class="price"><span>About how long</span><span>${b.mins ? b.mins + ' min' : 'Not added'}</span></div><div class="price"><span>Walk-ins</span><span>${b.walkins ? 'Yes' : 'No'}</span></div><div class="price"><span>House calls</span><span>${b.house ? (b.housePrice ? 'From $' + b.housePrice : 'Yes') : 'No'}</span></div>${paidRange(b) ? `<div class="price"><span>What clients paid</span><span>${paidRange(b).txt}</span></div>` : ''}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button class="ghost" type="button" id="bhView">See your page</button><button class="ghost" type="button" id="bhEdit">Edit details</button></div>`;
   $('#bhView').onclick = () => openBarber(b.id); $('#bhEdit').onclick = () => openClaim();
 }
